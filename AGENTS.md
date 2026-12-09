@@ -11,7 +11,7 @@ src/App.vue                      measures the frame, picks the mode, empty state
 src/composables/config.ts        window.APPLICATION + live config (set-config messages)
 src/composables/items.ts         the list of images: dataset lines (thumbnails sized on the slides) or app attachments
 src/components/StepCarousel.vue  image by image: own track with copies at both ends (no v-window/v-carousel)
-src/components/ContinuousCarousel.vue  continuous strip: VInfiniteCarousel (vuetify/labs)
+src/components/ContinuousCarousel.vue  continuous strip: VInfiniteCarousel
 src/components/CarouselSlide.vue one image: link, background, loader, broken image removed
 src/components/SlideCaption.vue  title, description and button, over the image (scrim) or below it
 src/components/PauseButton.vue   RGAA 13.8 pause/resume

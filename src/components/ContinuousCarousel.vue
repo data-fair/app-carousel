@@ -4,7 +4,7 @@ import type { Ref } from 'vue'
 import { computed, inject, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { usePreferredReducedMotion } from '@vueuse/core'
-import { VInfiniteCarousel } from 'vuetify/labs/VInfiniteCarousel'
+import { VInfiniteCarousel } from 'vuetify/components/VInfiniteCarousel'
 import CarouselSlide from '@/components/CarouselSlide.vue'
 import PauseButton from '@/components/PauseButton.vue'
 
