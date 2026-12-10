@@ -56,6 +56,43 @@ test.describe('image by image', () => {
     await expect(currentLabel(page)).toHaveText('Image 2 sur 4')
   })
 
+  // regression: the transition was disabled at mount and never enabled again, each image replaced
+  // the previous one at once
+  test('the track slides from one image to the next, also after wrapping around', async ({ page }) => {
+    await setupMocks(page, stepConfig())
+    await setupData(page, photoLines(3))
+    await gotoApp(page)
+    const track = page.locator('.step-carousel [style*="translateX"]')
+    const offset = () => track.evaluate(el => new DOMMatrix(getComputedStyle(el).transform).m41)
+    const slides = async (label: string) => {
+      const start = await offset()
+      await page.getByRole('button', { name: label }).click()
+      await page.waitForTimeout(150)
+      const during = await offset()
+      await page.waitForTimeout(800)
+      const end = await offset()
+      expect(during).not.toBe(start)
+      expect(during).not.toBe(end)
+    }
+
+    await expect(currentLabel(page)).toHaveText('Image 1 sur 3')
+    await slides('Image suivante')
+    await page.getByRole('button', { name: 'Image suivante' }).click()
+    await page.waitForTimeout(800)
+    // lands on the copy of the first image, then jumps back to the real one
+    await page.getByRole('button', { name: 'Image suivante' }).click()
+    await page.waitForTimeout(800)
+    await expect(currentLabel(page)).toHaveText('Image 1 sur 3')
+    await slides('Image suivante')
+    await slides('Image précédente')
+
+    // a second click during a transition ending on a copy still slides
+    await page.getByRole('button', { name: 'Image précédente' }).click()
+    await page.waitForTimeout(100)
+    await slides('Image précédente')
+    await expect(currentLabel(page)).toHaveText('Image 2 sur 3')
+  })
+
   test('autoplay advances, and the pause button stops it', async ({ page }) => {
     await setupMocks(page, stepConfig({ scroll: { mode: 'step', interval: 1 } }))
     await setupData(page, photoLines(5))

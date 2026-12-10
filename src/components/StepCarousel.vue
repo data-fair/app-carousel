@@ -53,6 +53,7 @@
       :class="{ 'h-100': !mediaHeight }"
     >
       <div
+        ref="track"
         class="d-flex"
         :class="{ 'h-100': !mediaHeight, 'justify-center': !scrolling }"
         :style="scrolling ? trackStyle : undefined"
@@ -152,7 +153,18 @@ const cells = computed(() => {
 const position = ref(visible)
 const animated = ref(true)
 const moving = ref(false)
+const track = ref<HTMLElement>()
 let fallbackTimer: ReturnType<typeof setTimeout> | undefined
+
+// moves the track without transition: the forced reflow applies the new position before the
+// transition comes back
+async function jumpTo (newPosition: number) {
+  animated.value = false
+  position.value = newPosition
+  await nextTick()
+  track.value?.getBoundingClientRect()
+  animated.value = true
+}
 
 // a resize or an image leaving the rotation keeps the current image in place
 watch(() => [count.value, visible] as const, ([, newVisible], previous) => {
@@ -161,9 +173,8 @@ watch(() => [count.value, visible] as const, ([, newVisible], previous) => {
     const [oldCount, oldVisible] = previous
     index = (((position.value - oldVisible) % oldCount) + oldCount) % oldCount
   }
-  animated.value = false
   moving.value = false
-  position.value = scrolling.value ? newVisible + Math.min(index, count.value - 1) : 0
+  jumpTo(scrolling.value ? newVisible + Math.min(index, count.value - 1) : 0)
 }, { immediate: true })
 
 const current = computed(() => scrolling.value ? (((position.value - visible) % count.value) + count.value) % count.value : 0)
@@ -173,29 +184,17 @@ const trackStyle = computed(() => ({
   transition: transition.value ? 'transform .6s cubic-bezier(0.25, 0.8, 0.5, 1)' : 'none'
 }))
 
-function settle () {
+async function settle () {
   clearTimeout(fallbackTimer)
   moving.value = false
-  if (position.value >= visible + count.value) {
-    animated.value = false
-    position.value -= count.value
-  } else if (position.value < visible) {
-    animated.value = false
-    position.value += count.value
-  }
+  if (position.value >= visible + count.value) await jumpTo(position.value - count.value)
+  else if (position.value < visible) await jumpTo(position.value + count.value)
 }
 
-function go (delta: number) {
+async function go (delta: number) {
   if (!scrolling.value) return
   // a click during a transition counts: wrap around first if the previous move ended on a copy
-  if (moving.value) settle()
-  // after a jump without transition, this move is not animated either: animating it would
-  // slide the track back across every image
-  if (!animated.value) {
-    position.value += delta
-    settle()
-    return
-  }
+  if (moving.value) await settle()
   moving.value = true
   position.value += delta
   if (!transition.value) settle()
@@ -206,13 +205,6 @@ function go (delta: number) {
 function onTransitionEnd (e: TransitionEvent) {
   if (e.target === e.currentTarget && e.propertyName === 'transform') settle()
 }
-
-// re-enable the transition once the jump without transition is painted
-watch(animated, async (value) => {
-  if (value) return
-  await nextTick()
-  requestAnimationFrame(() => requestAnimationFrame(() => { animated.value = true }))
-})
 
 // autoplay: stopped by the pause button, the mouse over the carousel, the keyboard focus inside
 // it (RGAA 13.8), a reduced motion preference and the capture service
