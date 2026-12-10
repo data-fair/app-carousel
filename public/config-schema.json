@@ -183,9 +183,6 @@
           "oneOfLayout": {
             "label": "Mode de défilement"
           },
-          "required": [
-            "mode"
-          ],
           "oneOf": [
             {
               "title": "Diaporama : une image après l'autre, avec des flèches",
@@ -217,7 +214,10 @@
                   "description": "Les images défilent alors vers la droite.",
                   "default": false
                 }
-              }
+              },
+              "required": [
+                "mode"
+              ]
             },
             {
               "title": "Bandeau : défilement continu, sans arrêt",
@@ -253,7 +253,10 @@
                   "title": "Estomper les bords",
                   "default": true
                 }
-              }
+              },
+              "required": [
+                "mode"
+              ]
             }
           ]
         }
@@ -273,9 +276,6 @@
           "oneOfLayout": {
             "label": "Hauteur des images"
           },
-          "required": [
-            "type"
-          ],
           "description": "- **Toute la hauteur du cadre** : les images prennent la hauteur que la page donne à l'application (dans un portail, le mode d'affichage du bloc application).\n- **Ratio** : l'application demande la hauteur qui garde ce ratio sur toute la largeur. Si la page ne la lui donne pas, les images gardent leur ratio dans la hauteur disponible, avec des marges sur les côtés : elles ne sont jamais coupées.\n- **Hauteur fixe** : l'application demande cette hauteur. Si la page ne la lui donne pas, les images prennent la hauteur du cadre.\n\nDans un portail, choisissez « Hauteur optimale » dans le bloc application pour que la hauteur demandée soit suivie.",
           "oneOf": [
             {
@@ -284,7 +284,10 @@
                 "type": {
                   "const": "fill"
                 }
-              }
+              },
+              "required": [
+                "type"
+              ]
             },
             {
               "title": "Ratio largeur / hauteur",
@@ -327,7 +330,10 @@
                     }
                   ]
                 }
-              }
+              },
+              "required": [
+                "type"
+              ]
             },
             {
               "title": "Hauteur fixe",
@@ -342,7 +348,10 @@
                   "minimum": 40,
                   "maximum": 1200
                 }
-              }
+              },
+              "required": [
+                "type"
+              ]
             }
           ]
         },
@@ -442,7 +451,6 @@
         },
         "background": {
           "type": "object",
-          "title": "Fond derrière chaque image",
           "description": "Un fond clair garde lisibles les logos dessinés pour un fond blanc, y compris quand le site est affiché en thème sombre.",
           "default": {
             "type": "none"
@@ -453,9 +461,6 @@
           "oneOfLayout": {
             "label": "Fond derrière chaque image"
           },
-          "required": [
-            "type"
-          ],
           "oneOf": [
             {
               "title": "Aucun",
@@ -463,7 +468,10 @@
                 "type": {
                   "const": "none"
                 }
-              }
+              },
+              "required": [
+                "type"
+              ]
             },
             {
               "title": "Couleur du site",
@@ -486,19 +494,22 @@
                     },
                     {
                       "const": "accent",
-                      "title": "Accent"
-                    },
-                    {
-                      "const": "background",
-                      "title": "Fond de page"
+                      "title": "Accentuée"
                     },
                     {
                       "const": "surface",
-                      "title": "Fond des cartes"
+                      "title": "Couleur des surfaces"
+                    },
+                    {
+                      "const": "background",
+                      "title": "Couleur du fond de page"
                     }
                   ]
                 }
-              }
+              },
+              "required": [
+                "type"
+              ]
             },
             {
               "title": "Couleur personnalisée",
@@ -512,7 +523,10 @@
                   "default": "#FFFFFF",
                   "layout": "color-picker"
                 }
-              }
+              },
+              "required": [
+                "type"
+              ]
             },
             {
               "title": "Couleur venant des données",
@@ -543,7 +557,10 @@
                     }
                   }
                 }
-              }
+              },
+              "required": [
+                "type"
+              ]
             }
           ]
         },
