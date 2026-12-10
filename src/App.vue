@@ -1,4 +1,89 @@
+<template>
+  <v-app :class="{ 'bg-transparent': embedded }">
+    <v-main class="h-screen overflow-hidden">
+      <h1 class="d-sr-only">
+        {{ label }}
+      </h1>
+      <!-- the height the app wants, announced to the parent frame whatever the frame it has now -->
+      <div
+        v-if="sized && announcedHeight"
+        class="carousel-sizer position-absolute top-0 left-0"
+        :style="{ height: `${announcedHeight}px` }"
+        data-iframe-height
+        aria-hidden="true"
+      />
+      <!-- measured here, not on v-main, which the application wrap stretches to the viewport -->
+      <div
+        ref="rootRef"
+        class="h-100"
+        :class="{ 'd-flex flex-column justify-center': sized }"
+      >
+        <v-empty-state
+          v-if="emptyState"
+          :headline="emptyState.headline"
+          :title="emptyState.title"
+          :icon="emptyState.icon"
+          data-iframe-height
+        />
+        <div
+          v-else-if="rootWidth && items.length"
+          ref="contentRef"
+          :class="{ 'h-100': !sized }"
+        >
+          <continuous-carousel
+            v-if="continuous"
+            :items="items"
+            :visible="visible"
+            :width="slideWidth"
+            :height="mediaHeight ?? rootHeight"
+            :gap="gap"
+            :speed="speedPxPerSecond(continuousScroll.speed)"
+            :reverse="!!continuousScroll.reverse"
+            :fade-edges="continuousScroll.fadeEdges !== false"
+            :label="label"
+            :capture="capture"
+          />
+          <step-carousel
+            v-else
+            :items="items"
+            :visible="visible"
+            :width="slideWidth"
+            :interval="stepScroll.interval ?? 6"
+            :reverse="!!stepScroll.reverse"
+            :label="label"
+            :capture="capture"
+          />
+        </div>
+      </div>
+    </v-main>
+  </v-app>
+</template>
+
+<i18n lang="yaml">
+en:
+  carousel: Carousel
+  incompleteConfig: Incomplete configuration
+  missingData: Missing data
+  loadError: Loading error
+  noImage: No image
+  noImageDetail: No line of the dataset has an image with the current filters.
+  noDataset: Choose a dataset.
+  noAttachment: Add files in the "Attachments" tab of the application, then choose them in the "Images" list of the configuration.
+  noImageColumn: The dataset has no column with the "Image" or "Attached digital document" concept.
+fr:
+  carousel: Carrousel
+  incompleteConfig: Configuration incomplète
+  missingData: Données manquantes
+  loadError: Erreur de chargement
+  noImage: Aucune image
+  noImageDetail: Aucune ligne du jeu de données n'a d'image avec les filtres actuels.
+  noDataset: Choisissez un jeu de données.
+  noAttachment: Ajoutez des fichiers dans l'onglet « Pièces jointes » de l'application, puis choisissez-les dans la liste « Images » de la configuration.
+  noImageColumn: Le jeu de données n'a pas de colonne portant le concept « Image » ou « Document numérique attaché ».
+</i18n>
+
 <script setup lang="ts">
+import type { Config } from '@/config/index.js'
 import { computed, nextTick, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
@@ -9,10 +94,9 @@ import { getErrorMsg } from '@data-fair/lib-vue/ui-notif.js'
 import reactiveSearchParams from '@data-fair/lib-vue/reactive-search-params-global.js'
 import StepCarousel from '@/components/StepCarousel.vue'
 import ContinuousCarousel from '@/components/ContinuousCarousel.vue'
-import { useConfig } from '@/composables/config'
-import { useItems } from '@/composables/items'
-import type { Config } from '@/config/index.js'
-import { gapPx, imageHeight, paddingPx, parseRatio, speedPxPerSecond, visibleCount } from '@/utils/layout'
+import { useConfig } from '@/composables/config.ts'
+import { useItems } from '@/composables/items.ts'
+import { gapPx, imageHeight, paddingPx, parseRatio, speedPxPerSecond, visibleCount } from '@/utils/layout.ts'
 
 const { t } = useI18n()
 const { application, config, error } = useConfig()
@@ -34,7 +118,7 @@ const gap = computed(() => visible.value > 1 ? gapPx[config.value.gap ?? 'none']
 const padding = computed(() => (config.value.visible ?? 1) > 1 ? paddingPx[config.value.padding ?? 'none'] ?? 0 : 0)
 const continuous = computed(() => config.value.scroll?.mode === 'continuous')
 // image by image with several images: 56px margins on each side hold the controls
-const controlsWidth = computed(() => !continuous.value && visible.value > 1 ? 112 : 0)
+const controlsWidth = computed(() => !continuous.value && !capture && visible.value > 1 ? 112 : 0)
 // the width of an image box on the whole frame: image by image, each cell keeps half a gap on
 // both sides; continuous, the gap is between the boxes
 const fullSlideWidth = computed(() => Math.max(1, continuous.value
@@ -127,64 +211,6 @@ if (capture) {
 }
 </script>
 
-<template>
-  <v-app :class="{ 'bg-transparent': embedded }">
-    <v-main class="h-screen overflow-hidden">
-      <!-- the height the app wants, announced to the parent frame whatever the frame it has now -->
-      <div
-        v-if="sized && announcedHeight"
-        class="carousel-sizer position-absolute top-0 left-0"
-        :style="{ height: `${announcedHeight}px` }"
-        data-iframe-height
-        aria-hidden="true"
-      />
-      <!-- measured here, not on v-main, which the application wrap stretches to the viewport -->
-      <div
-        ref="rootRef"
-        class="h-100"
-        :class="{ 'd-flex flex-column justify-center': sized }"
-      >
-        <v-empty-state
-          v-if="emptyState"
-          :headline="emptyState.headline"
-          :title="emptyState.title"
-          :icon="emptyState.icon"
-          data-iframe-height
-        />
-        <div
-          v-else-if="rootWidth && items.length"
-          ref="contentRef"
-          :class="{ 'h-100': !sized }"
-        >
-          <continuous-carousel
-            v-if="continuous"
-            :items="items"
-            :visible="visible"
-            :width="slideWidth"
-            :height="mediaHeight ?? rootHeight"
-            :gap="gap"
-            :speed="speedPxPerSecond(continuousScroll.speed)"
-            :reverse="!!continuousScroll.reverse"
-            :fade-edges="continuousScroll.fadeEdges !== false"
-            :label="label"
-            :capture="capture"
-          />
-          <step-carousel
-            v-else
-            :items="items"
-            :visible="visible"
-            :width="slideWidth"
-            :interval="stepScroll.interval ?? 6"
-            :reverse="!!stepScroll.reverse"
-            :label="label"
-            :capture="capture"
-          />
-        </div>
-      </div>
-    </v-main>
-  </v-app>
-</template>
-
 <style scoped>
 /* invisible, and out of the way of the pointer: it only carries the announced height */
 .carousel-sizer {
@@ -193,26 +219,3 @@ if (capture) {
   pointer-events: none;
 }
 </style>
-
-<i18n lang="yaml">
-fr:
-  carousel: Carrousel
-  incompleteConfig: Configuration incomplète
-  missingData: Données manquantes
-  loadError: Erreur de chargement
-  noImage: Aucune image
-  noImageDetail: Aucune ligne du jeu de données n'a d'image avec les filtres actuels.
-  noDataset: Choisissez un jeu de données.
-  noAttachment: Ajoutez des fichiers dans l'onglet « Pièces jointes » de l'application, puis choisissez-les dans la liste « Images » de la configuration.
-  noImageColumn: Le jeu de données n'a pas de colonne portant le concept « Image » ou « Document numérique attaché ».
-en:
-  carousel: Carousel
-  incompleteConfig: Incomplete configuration
-  missingData: Missing data
-  loadError: Loading error
-  noImage: No image
-  noImageDetail: No line of the dataset has an image with the current filters.
-  noDataset: Choose a dataset.
-  noAttachment: Add files in the "Attachments" tab of the application, then choose them in the "Images" list of the configuration.
-  noImageColumn: The dataset has no column with the "Image" or "Attached digital document" concept.
-</i18n>

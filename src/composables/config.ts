@@ -2,7 +2,7 @@ import type { App, Ref } from 'vue'
 import type { Application, Dataset, Field } from '@data-fair/lib-common-types/application/index.js'
 import type { Config } from '@/config/index.js'
 import { inject, computed, ref } from 'vue'
-import { upgradeLegacyConfig } from '@/utils/legacy-config'
+import { upgradeLegacyConfig } from '@/utils/legacy-config.ts'
 
 export type { Config }
 

@@ -8,7 +8,7 @@ import { createSession } from '@data-fair/lib-vue/session.js'
 import { vuetifySessionOptions } from '@data-fair/lib-vuetify'
 import { createUiNotif } from '@data-fair/lib-vue/ui-notif.js'
 import reactiveSearchParams from '@data-fair/lib-vue/reactive-search-params-global.js'
-import { createConfig } from '@/composables/config'
+import { createConfig } from '@/composables/config.ts'
 import App from './App.vue'
 
 // Lets the v-iframe-compat shim injected by data-fair apply the parent's updateSrc to the

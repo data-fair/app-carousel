@@ -155,6 +155,15 @@ test.describe('image by image', () => {
     await expect(page.getByRole('button', { name: /défilement/ })).toHaveCount(0)
   })
 
+  test('no arrows in a capture', async ({ page }) => {
+    await page.addInitScript(() => { window.triggerCapture = async () => false })
+    await setupMocks(page, stepConfig({ visible: 2 }))
+    await setupData(page, photoLines(5))
+    await gotoApp(page)
+    await expect(page.locator('[aria-roledescription="diapositive"]:not([inert])')).toHaveCount(2)
+    await expect(page.getByRole('button')).toHaveCount(0)
+  })
+
   test('the number of images follows the width of the app', async ({ page }) => {
     await setupMocks(page, stepConfig({ visible: 4 }))
     await setupData(page, photoLines(10))

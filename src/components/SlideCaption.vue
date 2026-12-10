@@ -1,38 +1,3 @@
-<script setup lang="ts">
-import type { CarouselItem } from '@/composables/items'
-
-// title, description and button of a slide, over the image (on a scrim) or below it
-const { item, overlay, showTitle, showButton, buttonLabel, buttonLabelFull, buttonTitle, target, width, layout } = defineProps<{
-  item: CarouselItem
-  overlay: boolean
-  showTitle: boolean
-  showButton: boolean
-  buttonLabel: string
-  // the button text completed with the title, for screen readers (RGAA 6.1)
-  buttonLabelFull: string
-  // "<name> - New window" when the link opens a new window
-  buttonTitle?: string
-  target: string
-  // width of the slide in px, to size the texts
-  width: number
-  // spread: text on the left, button on the right; left / center: text above the button
-  layout: string
-}>()
-
-const titleClass = () => {
-  if (!overlay) return 'text-title-small'
-  if (width >= 840) return 'text-headline-small'
-  if (width >= 420) return 'text-title-large'
-  return 'text-title-medium'
-}
-const buttonSize = () => !overlay ? 'small' : width >= 840 ? 'large' : width >= 420 ? 'default' : 'small'
-const classes = () => ({
-  spread: { box: 'flex-row flex-nowrap align-center', text: 'text-left flex-grow-1 carousel-caption__text', button: 'ml-auto' },
-  left: { box: 'flex-column align-start', text: 'text-left', button: '' },
-  center: { box: 'flex-column align-center', text: 'text-center', button: '' }
-} as Record<string, { box: string, text: string, button: string }>)[layout] ?? { box: 'flex-column align-center', text: 'text-center', button: '' }
-</script>
-
 <template>
   <div
     class="d-flex ga-2"
@@ -75,6 +40,41 @@ const classes = () => ({
     </v-btn>
   </div>
 </template>
+
+<script setup lang="ts">
+import type { CarouselItem } from '@/composables/items.ts'
+
+// title, description and button of a slide, over the image (on a scrim) or below it
+const { item, overlay, showTitle, showButton, buttonLabel, buttonLabelFull, buttonTitle, target, width, layout } = defineProps<{
+  item: CarouselItem
+  overlay: boolean
+  showTitle: boolean
+  showButton: boolean
+  buttonLabel: string
+  // the button text completed with the title, for screen readers (RGAA 6.1)
+  buttonLabelFull: string
+  // "<name> - New window" when the link opens a new window
+  buttonTitle?: string
+  target: string
+  // width of the slide in px, to size the texts
+  width: number
+  // spread: text on the left, button on the right; left / center: text above the button
+  layout: string
+}>()
+
+const titleClass = () => {
+  if (!overlay) return 'text-title-small'
+  if (width >= 840) return 'text-headline-small'
+  if (width >= 420) return 'text-title-large'
+  return 'text-title-medium'
+}
+const buttonSize = () => !overlay ? 'small' : width >= 840 ? 'large' : width >= 420 ? 'default' : 'small'
+const classes = () => ({
+  spread: { box: 'flex-row flex-nowrap align-center', text: 'text-left flex-grow-1 carousel-caption__text', button: 'ml-auto' },
+  left: { box: 'flex-column align-start', text: 'text-left', button: '' },
+  center: { box: 'flex-column align-center', text: 'text-center', button: '' }
+} as Record<string, { box: string, text: string, button: string }>)[layout] ?? { box: 'flex-column align-center', text: 'text-center', button: '' }
+</script>
 
 <style scoped>
 /* only what Vuetify has no utility class for */

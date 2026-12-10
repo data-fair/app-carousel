@@ -1,5 +1,111 @@
+<template>
+  <section
+    ref="sectionRef"
+    class="step-carousel position-relative overflow-hidden"
+    :class="{ 'h-100': !mediaHeight, 'px-14': scrolling && gutters && !capture }"
+    :aria-label="label"
+    :aria-roledescription="t('carousel')"
+    @pointerenter="e => { if (e.pointerType === 'mouse') hovering = true }"
+    @pointerleave="hovering = false"
+    @focusin="focused = true"
+    @focusout="onFocusout"
+    @keydown="onKeydown"
+    @pointerdown="onPointerdown"
+    @pointerup="onPointerup"
+    @pointercancel="dragStart = null"
+    @click.capture="onClickCapture"
+  >
+    <!-- controls first in the DOM, as in the WAI-ARIA carousel pattern; placed by CSS -->
+    <template v-if="scrolling && !capture">
+      <div class="step-carousel__controls carousel-controls position-absolute top-0 bottom-0 left-0 ml-2 d-flex align-center">
+        <v-btn
+          :icon="mdiChevronLeft"
+          :aria-label="t('previous')"
+          :size="buttonSize"
+          color="surface"
+          @click="go(-1)"
+        />
+      </div>
+      <div class="step-carousel__controls carousel-controls position-absolute top-0 bottom-0 right-0 mr-2 d-flex align-center">
+        <v-btn
+          :icon="mdiChevronRight"
+          :aria-label="t('next')"
+          :size="buttonSize"
+          color="surface"
+          @click="go(1)"
+        />
+        <pause-button
+          v-if="hasPause && pauseInGutter"
+          v-model="userPaused"
+          class="step-carousel__pause-below position-absolute"
+          :class="{ 'opacity-0': !pauseSeen }"
+        />
+      </div>
+      <pause-button
+        v-if="hasPause && !pauseInGutter"
+        v-model="userPaused"
+        class="step-carousel__controls position-absolute top-0 right-0"
+        :class="[gutters ? 'mt-1 mr-16' : 'ma-2', { 'opacity-0': !pauseSeen }]"
+      />
+    </template>
+    <div
+      class="overflow-hidden"
+      :class="{ 'h-100': !mediaHeight }"
+    >
+      <div
+        class="d-flex"
+        :class="{ 'h-100': !mediaHeight, 'justify-center': !scrolling }"
+        :style="scrolling ? trackStyle : undefined"
+        @transitionend="onTransitionEnd"
+      >
+        <div
+          v-for="(cell, i) in cells"
+          :key="(cell.copy ? 'copy-' + i + '-' : '') + cell.item.key"
+          :class="[visible > 1 ? gapClass[config.gap ?? 'none'] : '', { 'h-100': !mediaHeight }]"
+          :style="{ flex: `0 0 ${100 / visible}%`, minWidth: 0 }"
+          role="group"
+          :aria-roledescription="t('slideRole')"
+          :aria-label="t('slide', { index: cell.index + 1, count })"
+          :aria-hidden="scrolling && !isShown(i) ? 'true' : undefined"
+          :inert="scrolling && !isShown(i)"
+        >
+          <carousel-slide
+            :item="cell.item"
+            :width="width"
+            :load="!scrolling || Math.abs(i - position) <= visible + 1"
+          />
+        </div>
+      </div>
+    </div>
+    <p
+      v-if="scrolling"
+      class="d-sr-only"
+      :aria-live="playing ? 'off' : 'polite'"
+    >
+      {{ t('current', { index: current + 1, count }) }}
+    </p>
+  </section>
+</template>
+
+<i18n lang="yaml">
+en:
+  carousel: carousel
+  slideRole: slide
+  previous: Previous image
+  next: Next image
+  slide: "{index} of {count}"
+  current: "Image {index} of {count}"
+fr:
+  carousel: carrousel
+  slideRole: diapositive
+  previous: Image précédente
+  next: Image suivante
+  slide: "{index} sur {count}"
+  current: "Image {index} sur {count}"
+</i18n>
+
 <script setup lang="ts">
-import type { CarouselItem } from '@/composables/items'
+import type { CarouselItem } from '@/composables/items.ts'
 import type { Ref } from 'vue'
 import { computed, inject, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -7,8 +113,8 @@ import { useElementSize, usePreferredReducedMotion } from '@vueuse/core'
 import { mdiChevronLeft, mdiChevronRight } from '@mdi/js'
 import CarouselSlide from '@/components/CarouselSlide.vue'
 import PauseButton from '@/components/PauseButton.vue'
-import { useConfig } from '@/composables/config'
-import { gapClass } from '@/utils/layout'
+import { useConfig } from '@/composables/config.ts'
+import { gapClass } from '@/utils/layout.ts'
 
 // One track holding [last `visible` items, items, first `visible` items]: moving past an end
 // lands on a copy, then the track jumps without transition to the real item. The slides
@@ -178,95 +284,6 @@ function isShown (cellIndex: number) {
 }
 </script>
 
-<template>
-  <section
-    ref="sectionRef"
-    class="step-carousel position-relative overflow-hidden"
-    :class="{ 'h-100': !mediaHeight, 'px-14': scrolling && gutters }"
-    :aria-label="label"
-    :aria-roledescription="t('carousel')"
-    @pointerenter="e => { if (e.pointerType === 'mouse') hovering = true }"
-    @pointerleave="hovering = false"
-    @focusin="focused = true"
-    @focusout="onFocusout"
-    @keydown="onKeydown"
-    @pointerdown="onPointerdown"
-    @pointerup="onPointerup"
-    @pointercancel="dragStart = null"
-    @click.capture="onClickCapture"
-  >
-    <!-- controls first in the DOM, as in the WAI-ARIA carousel pattern; placed by CSS -->
-    <template v-if="scrolling">
-      <div class="step-carousel__controls carousel-controls position-absolute top-0 bottom-0 left-0 ml-2 d-flex align-center">
-        <v-btn
-          :icon="mdiChevronLeft"
-          :aria-label="t('previous')"
-          :size="buttonSize"
-          color="surface"
-          @click="go(-1)"
-        />
-      </div>
-      <div class="step-carousel__controls carousel-controls position-absolute top-0 bottom-0 right-0 mr-2 d-flex align-center">
-        <v-btn
-          :icon="mdiChevronRight"
-          :aria-label="t('next')"
-          :size="buttonSize"
-          color="surface"
-          @click="go(1)"
-        />
-        <pause-button
-          v-if="hasPause && pauseInGutter"
-          v-model="userPaused"
-          class="step-carousel__pause-below position-absolute"
-          :class="{ 'opacity-0': !pauseSeen }"
-        />
-      </div>
-      <pause-button
-        v-if="hasPause && !pauseInGutter"
-        v-model="userPaused"
-        class="step-carousel__controls position-absolute top-0 right-0"
-        :class="[gutters ? 'mt-1 mr-16' : 'ma-2', { 'opacity-0': !pauseSeen }]"
-      />
-    </template>
-    <div
-      class="overflow-hidden"
-      :class="{ 'h-100': !mediaHeight }"
-    >
-      <div
-        class="d-flex"
-        :class="{ 'h-100': !mediaHeight, 'justify-center': !scrolling }"
-        :style="scrolling ? trackStyle : undefined"
-        @transitionend="onTransitionEnd"
-      >
-        <div
-          v-for="(cell, i) in cells"
-          :key="(cell.copy ? 'copy-' + i + '-' : '') + cell.item.key"
-          :class="[visible > 1 ? gapClass[config.gap ?? 'none'] : '', { 'h-100': !mediaHeight }]"
-          :style="{ flex: `0 0 ${100 / visible}%`, minWidth: 0 }"
-          role="group"
-          :aria-roledescription="t('slideRole')"
-          :aria-label="t('slide', { index: cell.index + 1, count })"
-          :aria-hidden="scrolling && !isShown(i) ? 'true' : undefined"
-          :inert="scrolling && !isShown(i)"
-        >
-          <carousel-slide
-            :item="cell.item"
-            :width="width"
-            :load="!scrolling || Math.abs(i - position) <= visible + 1"
-          />
-        </div>
-      </div>
-    </div>
-    <p
-      v-if="scrolling"
-      class="d-sr-only"
-      :aria-live="playing ? 'off' : 'polite'"
-    >
-      {{ t('current', { index: current + 1, count }) }}
-    </p>
-  </section>
-</template>
-
 <style scoped>
 /* only what Vuetify has no utility class for */
 
@@ -285,20 +302,3 @@ function isShown (cellIndex: number) {
   z-index: 1;
 }
 </style>
-
-<i18n lang="yaml">
-fr:
-  carousel: carrousel
-  slideRole: diapositive
-  previous: Image précédente
-  next: Image suivante
-  slide: "{index} sur {count}"
-  current: "Image {index} sur {count}"
-en:
-  carousel: carousel
-  slideRole: slide
-  previous: Previous image
-  next: Next image
-  slide: "{index} of {count}"
-  current: "Image {index} of {count}"
-</i18n>

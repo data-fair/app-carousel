@@ -5,8 +5,8 @@ import { useFetch } from '@data-fair/lib-vue/fetch.js'
 import { getConceptFilters } from '@data-fair/lib-vue/concept-filters.js'
 import reactiveSearchParams from '@data-fair/lib-vue/reactive-search-params-global.js'
 import { filters2params } from '@data-fair/lib-utils/filters/index.js'
-import { useConfig } from '@/composables/config'
-import { normalizeLink, thumbnailSize } from '@/utils/layout'
+import { useConfig } from '@/composables/config.ts'
+import { normalizeLink, thumbnailSize } from '@/utils/layout.ts'
 
 export interface CarouselItem {
   key: string

@@ -1,92 +1,3 @@
-<script setup lang="ts">
-import type { CarouselItem } from '@/composables/items'
-import type { Ref } from 'vue'
-import { computed, inject, ref, watch } from 'vue'
-import { useI18n } from 'vue-i18n'
-import { useConfig } from '@/composables/config'
-import SlideCaption from '@/components/SlideCaption.vue'
-import { hostname, paddingClass } from '@/utils/layout'
-
-const { item, width, load = true } = defineProps<{
-  item: CarouselItem
-  // width of the slide in px, to size the caption
-  width: number
-  // false keeps the image out of the DOM until the slide gets close to the visible ones
-  load?: boolean
-}>()
-
-// mounted once and kept: going back to a slide must not reload its image
-const mounted = ref(load)
-watch(() => load, (value) => { if (value) mounted.value = true })
-const loaded = ref(false)
-// a new src (another thumbnail size) shows the loader until it is there
-watch(() => item.src, () => { loaded.value = false })
-
-// provided by App: the height of the images when the app sizes itself, undefined to fill the frame
-const mediaHeight = inject<Ref<number | undefined>>('carousel-media-height', ref(undefined))
-
-// provided by App: the width of the image when a ratio is squeezed by the frame
-const imageWidth = inject<Ref<number | undefined>>('carousel-image-width', ref(undefined))
-
-// provided by App: a broken image leaves the rotation
-const markFailed = inject<(src: string) => void>('carousel-mark-failed', () => {})
-
-const { t } = useI18n()
-const { config } = useConfig()
-
-const showTitle = computed(() => config.value.showTitle !== false && !!item.title)
-const linkMode = computed(() => item.link ? (config.value.link ?? 'button') : 'none')
-const showButton = computed(() => linkMode.value === 'button')
-const hasCaption = computed(() => showTitle.value || !!item.description || showButton.value)
-const overlay = computed(() => (config.value.textPosition ?? 'overlay') === 'overlay')
-const target = computed(() => config.value.linksTarget ?? '_top')
-const rel = computed(() => target.value === '_blank' ? 'noopener' : undefined)
-const buttonLabel = computed(() => config.value.buttonLabel?.trim() || t('readMore'))
-const buttonLabelFull = computed(() => item.title ? `${buttonLabel.value} : ${item.title}` : buttonLabel.value)
-
-// a whole image as link: named by the visible title inside it, otherwise by an aria-label
-const imageLinkLabel = computed(() => {
-  if (linkMode.value !== 'image') return undefined
-  if (overlay.value && showTitle.value) return undefined
-  return item.title || t('openLink', { host: hostname(item.link!) })
-})
-// a link opened in a new window says so in its title, as on the portals: its name, then the
-// mention; the mention alone when the image has no title
-const newWindowTitle = (name: string | undefined) => {
-  if (target.value !== '_blank') return undefined
-  return name ? `${name} - ${t('newWindow')}` : t('newWindow')
-}
-const imageLinkTitle = computed(() => linkMode.value === 'image' ? newWindowTitle(item.title) : undefined)
-// text alternative (RGAA 1.2/1.3): empty when a visible title or the link already says it,
-// the title otherwise, even when it is not displayed
-const alt = computed(() => {
-  if (linkMode.value === 'image' || showTitle.value) return ''
-  return item.title ?? ''
-})
-
-// a theme color is a class (bg-primary...), a custom color or one from the data a style
-const background = computed<{ class?: string, style?: Record<string, string> } | undefined>(() => {
-  const bg = config.value.background
-  if (bg?.type === 'theme') return { class: `bg-${bg.color ?? 'surface'}` }
-  if (bg?.type === 'custom' && bg.hexValue) return { style: { backgroundColor: bg.hexValue } }
-  if (bg?.type === 'field' && item.color) return { style: { backgroundColor: item.color } }
-  return undefined
-})
-const captionProps = computed(() => ({
-  item,
-  showTitle: showTitle.value,
-  showButton: showButton.value,
-  buttonLabel: buttonLabel.value,
-  buttonLabelFull: buttonLabelFull.value,
-  buttonTitle: newWindowTitle(buttonLabelFull.value),
-  target: target.value,
-  width,
-  layout: config.value.textLayout ?? 'spread'
-}))
-// spacing and padding only make sense with several images side by side
-const padding = computed(() => (config.value.visible ?? 1) > 1 ? paddingClass[config.value.padding ?? 'none'] : '')
-</script>
-
 <template>
   <figure
     class="carousel-slide d-flex flex-column ma-0"
@@ -142,6 +53,110 @@ const padding = computed(() => (config.value.visible ?? 1) > 1 ? paddingClass[co
   </figure>
 </template>
 
+<i18n lang="yaml">
+en:
+  loading: Loading the image
+  readMore: Read more
+  labelWithTitle: "{label}: {title}"
+  openLink: "Open {host}"
+  newWindow: New window
+fr:
+  loading: Chargement de l'image
+  readMore: En savoir plus
+  labelWithTitle: "{label} : {title}"
+  openLink: "Ouvrir {host}"
+  newWindow: Nouvelle fenêtre
+</i18n>
+
+<script setup lang="ts">
+import type { CarouselItem } from '@/composables/items.ts'
+import type { Ref } from 'vue'
+import { computed, inject, ref, watch } from 'vue'
+import { useI18n } from 'vue-i18n'
+import { useConfig } from '@/composables/config.ts'
+import SlideCaption from '@/components/SlideCaption.vue'
+import { hostname, paddingClass } from '@/utils/layout.ts'
+
+const { item, width, load = true } = defineProps<{
+  item: CarouselItem
+  // width of the slide in px, to size the caption
+  width: number
+  // false keeps the image out of the DOM until the slide gets close to the visible ones
+  load?: boolean
+}>()
+
+// mounted once and kept: going back to a slide must not reload its image
+const mounted = ref(load)
+watch(() => load, (value) => { if (value) mounted.value = true })
+const loaded = ref(false)
+// a new src (another thumbnail size) shows the loader until it is there
+watch(() => item.src, () => { loaded.value = false })
+
+// provided by App: the height of the images when the app sizes itself, undefined to fill the frame
+const mediaHeight = inject<Ref<number | undefined>>('carousel-media-height', ref(undefined))
+
+// provided by App: the width of the image when a ratio is squeezed by the frame
+const imageWidth = inject<Ref<number | undefined>>('carousel-image-width', ref(undefined))
+
+// provided by App: a broken image leaves the rotation
+const markFailed = inject<(src: string) => void>('carousel-mark-failed', () => {})
+
+const { t } = useI18n()
+const { config } = useConfig()
+
+const showTitle = computed(() => config.value.showTitle !== false && !!item.title)
+const linkMode = computed(() => item.link ? (config.value.link ?? 'button') : 'none')
+const showButton = computed(() => linkMode.value === 'button')
+const hasCaption = computed(() => showTitle.value || !!item.description || showButton.value)
+const overlay = computed(() => (config.value.textPosition ?? 'overlay') === 'overlay')
+const target = computed(() => config.value.linksTarget ?? '_top')
+const rel = computed(() => target.value === '_blank' ? 'noopener' : undefined)
+const buttonLabel = computed(() => config.value.buttonLabel?.trim() || t('readMore'))
+const buttonLabelFull = computed(() => item.title ? t('labelWithTitle', { label: buttonLabel.value, title: item.title }) : buttonLabel.value)
+
+// a whole image as link: named by the visible title inside it, otherwise by an aria-label
+const imageLinkLabel = computed(() => {
+  if (linkMode.value !== 'image') return undefined
+  if (overlay.value && showTitle.value) return undefined
+  return item.title || t('openLink', { host: hostname(item.link!) })
+})
+// a link opened in a new window says so in its title, as on the portals: its name, then the
+// mention; the mention alone when the image has no title
+const newWindowTitle = (name: string | undefined) => {
+  if (target.value !== '_blank') return undefined
+  return name ? `${name} - ${t('newWindow')}` : t('newWindow')
+}
+const imageLinkTitle = computed(() => linkMode.value === 'image' ? newWindowTitle(item.title) : undefined)
+// text alternative (RGAA 1.2/1.3): empty when a visible title or the link already says it,
+// the title otherwise, even when it is not displayed
+const alt = computed(() => {
+  if (linkMode.value === 'image' || showTitle.value) return ''
+  return item.title ?? ''
+})
+
+// a theme color is a class (bg-primary...), a custom color or one from the data a style
+const background = computed<{ class?: string, style?: Record<string, string> } | undefined>(() => {
+  const bg = config.value.background
+  if (bg?.type === 'theme') return { class: `bg-${bg.color ?? 'surface'}` }
+  if (bg?.type === 'custom') return { style: { backgroundColor: bg.hexValue || '#FFFFFF' } }
+  if (bg?.type === 'field' && item.color) return { style: { backgroundColor: item.color } }
+  return undefined
+})
+const captionProps = computed(() => ({
+  item,
+  showTitle: showTitle.value,
+  showButton: showButton.value,
+  buttonLabel: buttonLabel.value,
+  buttonLabelFull: buttonLabelFull.value,
+  buttonTitle: newWindowTitle(buttonLabelFull.value),
+  target: target.value,
+  width,
+  layout: config.value.textLayout ?? 'spread'
+}))
+// spacing and padding only make sense with several images side by side
+const padding = computed(() => (config.value.visible ?? 1) > 1 ? paddingClass[config.value.padding ?? 'none'] : '')
+</script>
+
 <style scoped>
 /* only what Vuetify has no utility class for */
 
@@ -166,16 +181,3 @@ const padding = computed(() => (config.value.visible ?? 1) > 1 ? paddingClass[co
   filter: none;
 }
 </style>
-
-<i18n lang="yaml">
-fr:
-  loading: Chargement de l'image
-  readMore: En savoir plus
-  openLink: "Ouvrir {host}"
-  newWindow: Nouvelle fenêtre
-en:
-  loading: Loading the image
-  readMore: Read more
-  openLink: "Open {host}"
-  newWindow: New window
-</i18n>
