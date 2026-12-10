@@ -83,8 +83,8 @@ const classes = () => ({
    gradient); the title and the outlined button take its text color */
 .carousel-caption--overlay {
   background: linear-gradient(to top,
-    rgba(var(--v-theme-surface-variant), .92) 0%,
-    rgba(var(--v-theme-surface-variant), .7) 60%,
+    rgba(var(--v-theme-surface-variant), .95) 0%,
+    rgba(var(--v-theme-surface-variant), .85) 60%,
     rgba(var(--v-theme-surface-variant), 0) 100%);
   color: rgb(var(--v-theme-on-surface-variant));
 }
