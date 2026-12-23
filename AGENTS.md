@@ -7,7 +7,7 @@ DataFair visualization that shows scrolling images: a slideshow (image by image)
 ```
 public/config-schema.json        the form schema, hand-written (re-exported by src/config/schema.ts for df-build-types)
 src/main.ts                      session, vuetify, i18n, createConfig
-src/App.vue                      measures the frame, picks the mode, empty states, capture, draft errors
+src/App.vue                      measures the frame, picks the mode, empty states, capture, blocking errors (shared application-error component)
 src/composables/config.ts        window.APPLICATION + live config (set-config messages)
 src/composables/items.ts         the list of images: dataset lines (thumbnails sized on the slides) or app attachments
 src/components/StepCarousel.vue  image by image: own track with copies at both ends (no v-window/v-carousel)

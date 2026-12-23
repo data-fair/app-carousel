@@ -1,4 +1,4 @@
-import { test, expect, setupMocks, buildApplication, gotoApp, setupData, photoDataset, photoLines, datasetHref } from './fixtures'
+import { test, expect, setupMocks, collectReports, buildApplication, gotoApp, setupData, photoDataset, photoLines, datasetHref } from './fixtures'
 
 test.describe('sources and states', () => {
   test('attachments of the application, with their own titles and links', async ({ page }) => {
@@ -90,10 +90,13 @@ test.describe('sources and states', () => {
   })
 
   test('no dataset: a message says what to choose', async ({ page }) => {
-    await setupMocks(page, buildApplication({ source: 'dataset' }))
+    const app = buildApplication({ source: 'dataset' })
+    const reports = collectReports(page, app)
+    await setupMocks(page, app)
     await gotoApp(page)
     await expect(page.getByText('Configuration incomplète')).toBeVisible()
-    await expect(page.getByText('Choisissez un jeu de données')).toBeVisible()
+    await expect(page.locator('.v-empty-state__text')).toHaveText('Choisissez un jeu de données.')
+    await expect.poll(() => reports).toEqual(['Configuration incomplète. Choisissez un jeu de données.'])
   })
 
   test('the configuration messages follow the language of the session', async ({ page, baseURL }) => {
@@ -105,18 +108,51 @@ test.describe('sources and states', () => {
   })
 
   test('no attachment chosen: a message says where to add them', async ({ page }) => {
-    await setupMocks(page, buildApplication({ source: 'attachments', images: [] }))
+    const app = buildApplication({ source: 'attachments', images: [] })
+    const reports = collectReports(page, app)
+    await setupMocks(page, app)
     await gotoApp(page)
     await expect(page.getByText(/Ajoutez des fichiers dans l'onglet « Pièces jointes »/)).toBeVisible()
+    await expect.poll(() => reports).toEqual([expect.stringMatching(/^Configuration incomplète\. Ajoutez des fichiers/)])
   })
 
   test('a dataset without image column', async ({ page }) => {
-    await setupMocks(page, buildApplication({
+    const app = buildApplication({
       source: 'dataset',
       datasets: [{ ...photoDataset, schema: [{ key: 'nom', type: 'string' }] }]
-    }))
+    })
+    const reports = collectReports(page, app)
+    await setupMocks(page, app)
     await gotoApp(page)
-    await expect(page.getByText('Données manquantes')).toBeVisible()
+    const text = 'Le jeu de données n\'a pas de colonne portant le concept « Image » ou « Document numérique attaché ».'
+    await expect(page.locator('.v-empty-state__text')).toHaveText(text)
+    await expect.poll(() => reports).toEqual([`Cette visualisation ne peut pas s'afficher. ${text}`])
+  })
+
+  test('a predefined filter on a column the dataset no longer has', async ({ page }) => {
+    const app = buildApplication({
+      source: 'dataset',
+      datasets: [photoDataset],
+      staticFilters: [{ type: 'in', field: { key: 'annee', label: 'Année' }, values: ['2024'] }]
+    })
+    const reports = collectReports(page, app)
+    await setupMocks(page, app)
+    const { linesRequests } = await setupData(page, photoLines(2))
+    await gotoApp(page)
+    await expect(page.locator('.v-empty-state__text')).toHaveText('La colonne « Année » est introuvable dans le jeu de données.')
+    await expect.poll(() => reports).toEqual(["Cette visualisation ne peut pas s'afficher. La colonne « Année » est introuvable dans le jeu de données."])
+    expect(linesRequests).toHaveLength(0)
+  })
+
+  test('a sort column the dataset no longer has does not hide the images', async ({ page }) => {
+    const app = buildApplication({ source: 'dataset', datasets: [photoDataset], sortField: { key: 'annee' } })
+    const reports = collectReports(page, app)
+    await setupMocks(page, app)
+    const { linesRequests } = await setupData(page, photoLines(2))
+    await gotoApp(page)
+    await expect(page.locator('.carousel-slide img').first()).toBeVisible()
+    expect(linesRequests[0].searchParams.has('sort')).toBe(false)
+    expect(reports).toEqual([])
   })
 
   test('no line with an image', async ({ page }) => {
@@ -128,11 +164,32 @@ test.describe('sources and states', () => {
 
   test.describe('lines error', () => {
     test.use({ expectedConsole: ['status of 500'] })
-    test('the error is shown, not a blank frame', async ({ page }) => {
-      await setupMocks(page, buildApplication({ source: 'dataset', datasets: [photoDataset] }))
+    test('the error is shown, not a blank frame, and not reported', async ({ page }) => {
+      const app = buildApplication({ source: 'dataset', datasets: [photoDataset] })
+      const reports = collectReports(page, app)
+      await setupMocks(page, app)
       await page.route(`${datasetHref}/lines**`, route => route.fulfill({ status: 500, body: 'boom' }))
-      await gotoApp(page)
+      await gotoApp(page, '?draft=true')
       await expect(page.getByText('Erreur de chargement')).toBeVisible()
+      expect(reports).toEqual([])
+    })
+  })
+
+  test.describe('deleted dataset', () => {
+    test.use({ expectedConsole: ['status of 404'] })
+    test('a deleted dataset, then images from the attachments', async ({ page }) => {
+      const app = buildApplication({ source: 'dataset', datasets: [photoDataset] })
+      const reports = collectReports(page, app)
+      await setupMocks(page, app)
+      await setupData(page, [])
+      await page.route(`${datasetHref}/lines**`, route => route.fulfill({ status: 404, body: 'not found' }))
+      await gotoApp(page)
+      await expect(page.locator('.v-empty-state__text')).toHaveText('Le jeu de données de cette visualisation est introuvable.')
+      await expect.poll(() => reports).toEqual(["Cette visualisation ne peut pas s'afficher. Le jeu de données de cette visualisation est introuvable."])
+
+      await page.evaluate(() => window.postMessage({ type: 'set-config', content: { source: 'attachments', images: [{ attachment: 'a.png' }] } }, '*'))
+      await expect(page.locator('.carousel-slide')).toHaveCount(1)
+      expect(reports).toHaveLength(1)
     })
   })
 

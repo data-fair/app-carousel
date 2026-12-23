@@ -85,8 +85,19 @@ export function useItems (measuredSize: Ref<{ width: number, height: number }>) 
 
   const contain = computed(() => config.value.fit === 'contain')
 
+  const staticFilters = computed(() => normalizeFilters(config.value.staticFilters))
+  // data-fair refuses the whole request when a filter targets an unknown column
+  const missingField = computed(() => {
+    if (!fromDataset.value || !fieldsList.value.length) return undefined
+    const field = staticFilters.value
+      .filter(f => Object.keys(filters2params([f])).length)
+      .map(f => f.field as { key: string, label?: string })
+      .find(f => f?.key && !f.key.startsWith('_') && !fields.value[f.key])
+    return field && (field.label || field.key)
+  })
+
   const linesUrl = computed(() => {
-    if (!fromDataset.value || !dataset.value?.href) return null
+    if (!fromDataset.value || !dataset.value?.href || missingField.value) return null
     if (!imageField.value && !documentField.value) return null
     if (imageField.value && !itemSize.value) return null
     return `${dataset.value.href}/lines`
@@ -103,7 +114,7 @@ export function useItems (measuredSize: Ref<{ width: number, height: number }>) 
     const query: Record<string, string | number> = {
       // filters of the page (df:filter-concepts): _c_* as is, _d_<this dataset>_* unprefixed
       ...getConceptFilters(reactiveSearchParams, dataset.value?.id),
-      ...filters2params(normalizeFilters(config.value.staticFilters)),
+      ...filters2params(staticFilters.value),
       [`${imgField.key}_exists`]: ' ',
       size: maxImages,
       select: select.join(',')
@@ -111,7 +122,9 @@ export function useItems (measuredSize: Ref<{ width: number, height: number }>) 
     if (imageField.value && itemSize.value) query.thumbnail = thumbnailSize(itemSize.value.width, itemSize.value.height)
     // the real value or nothing: an empty finalizedAt is cached forever by the service worker
     if (dataset.value?.finalizedAt) query.finalizedAt = dataset.value.finalizedAt
-    if (config.value.sortField?.key) query.sort = (config.value.sortDesc ? '-' : '') + config.value.sortField.key
+    // a sort column the dataset no longer has is dropped: the images are still worth showing
+    const sortKey = config.value.sortField?.key
+    if (sortKey && (sortKey.startsWith('_') || fields.value[sortKey])) query.sort = (config.value.sortDesc ? '-' : '') + sortKey
     return query
   })
 
@@ -165,7 +178,10 @@ export function useItems (measuredSize: Ref<{ width: number, height: number }>) 
     return null
   })
 
+  // the last request may have failed before the images came from the attachments
+  const linesError = computed(() => fromDataset.value ? lines.error.value : null)
+
   const loading = computed(() => fromDataset.value && (!lines.data.value || lines.loading.value) && (!!linesUrl.value || (!!imageField.value && !itemSize.value)))
 
-  return { items, loading, dataError, linesError: lines.error, markFailed }
+  return { items, loading, dataError, missingField, linesError, markFailed }
 }

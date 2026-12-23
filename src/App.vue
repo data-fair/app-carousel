@@ -18,8 +18,13 @@
         class="h-100"
         :class="{ 'd-flex flex-column justify-center': sized }"
       >
+        <df-application-error
+          v-if="blockingError"
+          v-bind="blockingError"
+          data-iframe-height
+        />
         <v-empty-state
-          v-if="emptyState"
+          v-else-if="emptyState"
           :headline="emptyState.headline"
           :title="emptyState.title"
           :icon="emptyState.icon"
@@ -62,8 +67,6 @@
 <i18n lang="yaml">
 en:
   carousel: Carousel
-  incompleteConfig: Incomplete configuration
-  missingData: Missing data
   loadError: Loading error
   noImage: No image
   noImageDetail: No line of the dataset has an image with the current filters.
@@ -72,8 +75,6 @@ en:
   noImageColumn: The dataset has no column with the "Image" or "Attached digital document" concept.
 fr:
   carousel: Carrousel
-  incompleteConfig: Configuration incomplète
-  missingData: Données manquantes
   loadError: Erreur de chargement
   noImage: Aucune image
   noImageDetail: Aucune ligne du jeu de données n'a d'image avec les filtres actuels.
@@ -88,10 +89,9 @@ import { computed, nextTick, provide, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useDisplay } from 'vuetify'
 import { useElementSize, useWindowSize } from '@vueuse/core'
-import { mdiImageMultiple, mdiImageOff } from '@mdi/js'
-import { ofetch } from 'ofetch'
+import { mdiImageOff } from '@mdi/js'
 import { getErrorMsg } from '@data-fair/lib-vue/ui-notif.js'
-import reactiveSearchParams from '@data-fair/lib-vue/reactive-search-params-global.js'
+import DfApplicationError from '@data-fair/lib-vuetify/application-error.vue'
 import StepCarousel from '@/components/StepCarousel.vue'
 import ContinuousCarousel from '@/components/ContinuousCarousel.vue'
 import { useConfig } from '@/composables/config.ts'
@@ -164,7 +164,7 @@ const slideSize = computed(() => rootWidth.value
   ? { width: slideWidth.value, height: mediaHeight.value ?? rootHeight.value }
   : { width: 0, height: 0 })
 
-const { items, loading, dataError, linesError, markFailed } = useItems(slideSize)
+const { items, loading, dataError, missingField, linesError, markFailed } = useItems(slideSize)
 provide('carousel-mark-failed', markFailed)
 
 type Scroll = NonNullable<Config['scroll']>
@@ -172,21 +172,20 @@ const stepScroll = computed(() => (config.value.scroll ?? {}) as Extract<Scroll,
 const continuousScroll = computed(() => (config.value.scroll ?? {}) as Extract<Scroll, { mode?: 'continuous' }>)
 const label = computed(() => application?.title || t('carousel'))
 
+// what the owner of the application can fix: shown and reported to data-fair
+const blockingError = computed(() => {
+  if (error.value) return { kind: 'incompleteConfig' as const, detail: t(error.value) }
+  if (dataError.value) return { message: t(dataError.value) }
+  if (missingField.value) return { kind: 'fieldNotFound' as const, field: missingField.value }
+  if (linesError.value?.status === 404) return { kind: 'datasetNotFound' as const }
+  return null
+})
+
 const emptyState = computed(() => {
-  if (error.value) return { headline: t('incompleteConfig'), title: t(error.value), icon: mdiImageMultiple }
-  if (dataError.value) return { headline: t('missingData'), title: t(dataError.value), icon: mdiImageOff }
   if (linesError.value) return { headline: t('loadError'), title: getErrorMsg(linesError.value), icon: mdiImageOff }
   if (!loading.value && rootWidth.value && !items.value.length) return { headline: t('noImage'), title: t('noImageDetail'), icon: mdiImageOff }
   return null
 })
-
-// report the configuration errors to data-fair in draft mode
-if (reactiveSearchParams.draft === 'true') {
-  watch([error, dataError, linesError], ([cfgErr, dataErr, fetchErr]) => {
-    const message = cfgErr ? t(cfgErr) : dataErr ? t(dataErr) : fetchErr ? getErrorMsg(fetchErr) : null
-    if (message) ofetch(window.APPLICATION.href + '/error', { body: { message }, method: 'POST' }).catch(() => {})
-  }, { immediate: true })
-}
 
 // capture service: a still image once the visible images are loaded, whatever the outcome
 if (capture) {
@@ -196,8 +195,8 @@ if (capture) {
     triggered = true
     window.triggerCapture!(false)
   }
-  watch([emptyState, items, loading, () => !!rootWidth.value], async () => {
-    if (emptyState.value) return trigger()
+  watch([blockingError, emptyState, items, loading, () => !!rootWidth.value], async () => {
+    if (blockingError.value || emptyState.value) return trigger()
     // the slides are only rendered once the frame is measured: attachments are known at once
     if (loading.value || !items.value.length || !rootWidth.value) return
     await nextTick()
